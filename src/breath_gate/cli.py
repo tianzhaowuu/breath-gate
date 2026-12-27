@@ -10,9 +10,12 @@ from breath_gate.data.download import download
 from breath_gate.evaluation.events import fit_events, review
 from breath_gate.evaluation.intervals import evaluate_intervals, pressure_test
 from breath_gate.evaluation.metrics import evaluate_points
+from breath_gate.gating.figure import tradeoff
+from breath_gate.gating.simulate import simulate
+from breath_gate.gating.timing import benchmark
 from breath_gate.models.pipeline import train
 
-COMMANDS = ["download", "audit", "prepare", "train", "calibrate", "evaluate"]
+COMMANDS = ["download", "audit", "prepare", "train", "calibrate", "evaluate", "gate"]
 
 
 def main() -> None:
@@ -40,6 +43,10 @@ def main() -> None:
         calibrate(run)
         review(run)
         pressure_test(run)
+    elif args.command == "gate":
+        benchmark(run)
+        simulate(run)
+        tradeoff(run, "tune", run.root / "tradeoff_tune.png")
     elif args.command == "evaluate":
         evaluate_points(run)
         if (run.root / "calibrated.json").exists():
