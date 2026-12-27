@@ -1,0 +1,26 @@
+seed = 20261227
+[database]
+url = "https://www.fdr.uni-hamburg.de/record/17691/files/open_access_rpm_signals_master.db?download=1"
+md5 = "3cca57d393d5be55d803db70ade9c5b5"
+size = 613515264
+project = "short-term-prediction"
+# Counts observed in the release and reported separately from the catalogue.
+expected = [2511, 418, 8, 1]
+official = [[1262, 215], [514, 84], [726, 117]]
+approved = false
+timeout_s = 60
+[signal]
+hz = 25
+high_hz = 66
+fir_taps = 31
+cutoff_hz = 7.0
+max_gap_periods = 2.5
+history_s = [10, 20, 40]
+horizons = [12, 23]
+outlier_iqr = 3.0
+[synthetic]
+patients = [8, 40, 6]
+seconds = 58
+period_s = [3.1, 5.2]
+span_mm = [6.0, 15.0]
+noise_mm = 0.12
