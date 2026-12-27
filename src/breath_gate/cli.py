@@ -6,8 +6,10 @@ from pathlib import Path
 from breath_gate.config import Run, read_config
 from breath_gate.data.audit import audit, prepare
 from breath_gate.data.download import download
+from breath_gate.evaluation.metrics import evaluate_points
+from breath_gate.models.pipeline import train
 
-COMMANDS = ["download", "audit", "prepare"]
+COMMANDS = ["download", "audit", "prepare", "train", "evaluate"]
 
 
 def main() -> None:
@@ -28,4 +30,8 @@ def main() -> None:
         audit(run)
     elif args.command == "prepare":
         prepare(run)
+    elif args.command == "train":
+        train(run)
+    elif args.command == "evaluate":
+        evaluate_points(run)
     print(f"{args.command} complete ({'synthetic' if run.synthetic else 'RespDB'}): {root}")
