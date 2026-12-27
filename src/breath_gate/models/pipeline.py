@@ -31,6 +31,10 @@ def build(run: Run, spec: Spec, *, fit: bool = False) -> Predictor:
             return model
         with np.load(path) as arrays:
             return Baseline(spec.name, run.cfg, arrays["coef"], arrays["residuals"])
+    if spec.name in ("gru", "chronos"):
+        from breath_gate.models.neural import Neural
+
+        return Neural(run, spec, fit)
     raise ValueError(f"Unknown model: {spec.name}")
 
 

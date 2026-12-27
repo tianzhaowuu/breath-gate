@@ -12,7 +12,13 @@ Config = dict[str, Any]
 
 def read_config(path: Path = Path("configs/study.toml")) -> Config:
     with path.open("rb") as f:
-        return tomllib.load(f)
+        config = tomllib.load(f)
+    if "extends" in config:
+        base = read_config(path.parent / config.pop("extends"))
+        for section, values in config.items():
+            base[section].update(values)
+        return base
+    return config
 
 
 def fingerprint(config: Config) -> str:

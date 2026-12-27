@@ -25,13 +25,50 @@ period_s = [3.1, 5.2]
 span_mm = [6.0, 15.0]
 noise_mm = 0.12
 [models]
-names = ["last", "linear", "ridge"]
+names = ["last", "linear", "ridge", "gru", "chronos"]
 quantiles = [0.025, 0.05, 0.1, 0.5, 0.9, 0.95, 0.975]
 linear_points = 4
 ridge_penalty = 10.0
 scale_floor_mm = 0.1
 samples_per_record = 128
-batch = 512
+batch = 256
+[neural]
+hidden = 24
+epochs = 5
+learning_rate = 0.003
+batch = 64
+cpu_threads = 4
+device = "auto"
+model_id = "amazon/chronos-2"
+revision = "915ec4364a8c2ad819c5cbfaf17fb092943969b0"
+weights_sha256 = "ddcda3c7508bf2528087723e98a20707cc04b7f370ae275a9fd88078ddba4f42"
+config_sha256 = "ef1143bfdc9c0376d9a056eefca46cb4b1ec3d0ffacd541ff56feb40fb708031"
+[calibration]
+levels = [0.8, 0.9, 0.95]
+gamma = 0.005
+alpha_max = 0.5
+[events]
+block_s = 5
+reference_s = 15
+quantile = 0.95
+min_peak_s = 1.5
+review = 50
+stress_at_s = 45
+stress_length_s = 6
+drift_mm = 5.0
+amplitude_factor = 1.8
+period_factor = 0.6
+[gate]
+reference_s = 30
+widths = [0.2, 0.3, 0.4]
+caps = [0.25, 0.4, 0.55, 0.7, 0.85, 1.0]
+efficiencies = [0.01, 0.025, 0.05, 0.1, 0.15, 0.2]
+tolerance = 0.01
+device_ms = 300
+respdb_direction = "unverified"
+warmup = 10
+repeats = 200
+demo_records = 3
 [statistics]
 bootstrap = 2000
 confidence = 0.95

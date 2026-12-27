@@ -17,6 +17,12 @@ dependencies = [
 [project.scripts]
 breath-gate = "breath_gate.cli:main"
 
+[project.optional-dependencies]
+neural = [
+    "chronos-forecasting>=2.2,<3",
+    "torch>=2.6.0",
+]
+
 [dependency-groups]
 dev = ["pytest>=8", "ruff>=0.11"]
 
