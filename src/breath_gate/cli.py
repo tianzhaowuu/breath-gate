@@ -3,13 +3,16 @@
 import argparse
 from pathlib import Path
 
+from breath_gate.calibration.conformal import calibrate
 from breath_gate.config import Run, read_config
 from breath_gate.data.audit import audit, prepare
 from breath_gate.data.download import download
+from breath_gate.evaluation.events import fit_events, review
+from breath_gate.evaluation.intervals import evaluate_intervals, pressure_test
 from breath_gate.evaluation.metrics import evaluate_points
 from breath_gate.models.pipeline import train
 
-COMMANDS = ["download", "audit", "prepare", "train", "evaluate"]
+COMMANDS = ["download", "audit", "prepare", "train", "calibrate", "evaluate"]
 
 
 def main() -> None:
@@ -32,6 +35,13 @@ def main() -> None:
         prepare(run)
     elif args.command == "train":
         train(run)
+    elif args.command == "calibrate":
+        fit_events(run)
+        calibrate(run)
+        review(run)
+        pressure_test(run)
     elif args.command == "evaluate":
         evaluate_points(run)
+        if (run.root / "calibrated.json").exists():
+            evaluate_intervals(run, "tune")
     print(f"{args.command} complete ({'synthetic' if run.synthetic else 'RespDB'}): {root}")
