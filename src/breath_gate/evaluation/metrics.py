@@ -16,6 +16,8 @@ def bootstrap(values: Array, cfg: Config) -> Config:
     n = len(values)
     if not n:
         return {"n": 0, "mean": None, "lo": None, "hi": None}
+    if n == 1:
+        return {"n": 1, "mean": float(values[0]), "lo": None, "hi": None}
     params = cfg["statistics"]
     alpha = (1 - params["confidence"]) / 2
     rng = np.random.default_rng(cfg["seed"])
@@ -38,7 +40,7 @@ def point_metrics(diff: Array) -> Config:
 
 def evaluate_points(run: Run, split: str = "tune") -> None:
     summary = []
-    references = {}
+    references: dict[tuple[int, int], dict[str, dict[int, Config]]] = defaultdict(dict)
     for spec in specs(run):
         for j, h in enumerate(run.cfg["signal"]["horizons"]):
             diffs: dict[int, list[Array]] = defaultdict(list)
@@ -53,8 +55,6 @@ def evaluate_points(run: Run, split: str = "tune") -> None:
                 raise ValueError(f"No observations for {spec.tag}, {h}")
             patient = {p: point_metrics(np.concatenate(d)) for p, d in diffs.items()}
             key = (spec.seconds, h)
-            if spec.name == "last":
-                references[key] = patient
             result = {
                 "model": spec.tag,
                 "h": h,
@@ -64,9 +64,10 @@ def evaluate_points(run: Run, split: str = "tune") -> None:
             for metric in ("rmse", "mae", "p99"):
                 current = {p: m[metric] for p, m in patient.items()}
                 result[metric] = bootstrap(np.array(list(current.values())), run.cfg)
-                if key in references and spec.name != "last":
-                    result[f"{metric}_minus_last"] = paired(
-                        current, {p: m[metric] for p, m in references[key].items()}, run.cfg
+                for name, reference in references[key].items():
+                    result[f"{metric}_minus_{name}"] = paired(
+                        current, {p: m[metric] for p, m in reference.items()}, run.cfg
                     )
+            references[key][spec.name] = patient
             summary.append(result)
     run.save(f"points_{split}", summary=summary)

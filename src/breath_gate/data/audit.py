@@ -25,6 +25,8 @@ from breath_gate.data.records import (
 
 def describe(raw: Raw, cfg: Config) -> Config:
     t, y = raw.time, raw.mm
+    if len(t) < 2 or raw.record.modality not in ("4DCT", "CBCT", "LINAC"):
+        raise ValueError("Stop: unsupported modality or insufficient raw timestamps")
     dt = np.diff(t)
     lo, hi = np.nanpercentile(y, [25, 75])
     margin = cfg["outlier_iqr"] * (hi - lo)
@@ -38,6 +40,7 @@ def describe(raw: Raw, cfg: Config) -> Config:
         "dt_min_ms": float(np.min(dt) * 1000),
         "dt_median_ms": float(np.median(dt) * 1000),
         "dt_max_ms": float(np.max(dt) * 1000),
+        "rate_mismatch": bool(abs(np.median(dt) * expected_hz - 1) > cfg["rate_tolerance"]),
         "gaps": int((dt > cfg["max_gap_periods"] / expected_hz).sum()),
         "invalid_time": int((~np.isfinite(t)).sum() + (dt <= 0).sum()),
         "missing_mm": int((~np.isfinite(y)).sum()),
@@ -65,7 +68,11 @@ def audit(run: Run) -> None:
         # Test data are not used to fit anything, including cleaning parameters.
         counts = Counter(r.patient for r in records)
         table(run.root / "patients.csv", [{"patient": i, "records": n} for i, n in counts.items()])
-        diagnostics = [describe(load_raw(r, run, con), run.cfg["signal"]) for r in included]
+        diagnostics = [
+            describe(load_raw(r, run, con), run.cfg["signal"])
+            for r in included
+            if r.split != "test"
+        ]
         table(run.root / "records.csv", diagnostics)
     summary = {}
     for mode in sorted({r.modality for r in included}):
@@ -89,6 +96,8 @@ def audit(run: Run) -> None:
         }
         for s in ("train", "tune", "cal", "test")
     }
+    if any(d["rate_mismatch"] for d in diagnostics):
+        raise ValueError("Stop: sampling interval differs from nominal frequency. See records.csv")
     if any(d["invalid_time"] for d in diagnostics):
         raise ValueError("Stop: invalid timestamps. See records.csv")
     run.save(
@@ -98,6 +107,7 @@ def audit(run: Run) -> None:
         signals=len(records),
         patients=len(counts),
         groups=groups,
+        diagnostic_scope="train, tune, cal only. Test traces audited during final evaluation.",
         modalities=summary,
         exclusions=excluded,
         records=manifest(included),
@@ -111,16 +121,25 @@ def cache_file(run: Run, r: Record) -> Path:
 def prepare(run: Run, *, final: bool = False) -> None:
     info = run.require("audit")
     (run.root / "traces").mkdir(exist_ok=True)
+    diagnostics = []
     with nullcontext() if run.synthetic else database(run) as con:
         for item in info["records"]:
             r = Record(**item)
             if (r.split == "test") != final:
                 continue
-            trace = align(load_raw(r, run, con), run.cfg["signal"])
+            raw = load_raw(r, run, con)
+            if final:
+                diagnostic = describe(raw, run.cfg["signal"])
+                diagnostics.append(diagnostic)
+                if diagnostic["invalid_time"] or diagnostic["rate_mismatch"]:
+                    raise ValueError("Stop: held-out timestamps outside specification")
+            trace = align(raw, run.cfg["signal"])
             np.savez(
                 cache_file(run, r),
                 **{f.name: getattr(trace, f.name) for f in fields(trace) if f.name != "record"},
             )
+    if final:
+        table(run.root / "records_test.csv", diagnostics)
     run.save("prepared_test" if final else "prepared", **filter_check(run.cfg["signal"]))
 
 

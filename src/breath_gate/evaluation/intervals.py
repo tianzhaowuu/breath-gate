@@ -73,6 +73,12 @@ def evaluate_intervals(run: Run, split: str) -> None:
             info["coverage_minus_raw"] = paired(
                 current, {p: a[1] / a[0] for p, a in compare.items()}, run.cfg
             )
+            for col, stat in ((2, "width"), (3, "score")):
+                info[f"{stat}_minus_raw"] = paired(
+                    {p: a[col] / a[0] for p, a in rows.items()},
+                    {p: a[col] / a[0] for p, a in compare.items()},
+                    run.cfg,
+                )
             regular = aggregate.get((h, level, method, "regular"), {})
             info["coverage_minus_regular"] = paired(
                 current, {p: a[1] / a[0] for p, a in regular.items()}, run.cfg

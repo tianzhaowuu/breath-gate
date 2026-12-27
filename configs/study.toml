@@ -18,12 +18,17 @@ max_gap_periods = 2.5
 history_s = [10, 20, 40]
 horizons = [12, 23]
 outlier_iqr = 3.0
+rate_tolerance = 0.1
 [synthetic]
 patients = [8, 40, 6]
 seconds = 58
 period_s = [3.1, 5.2]
 span_mm = [6.0, 15.0]
 noise_mm = 0.12
+exponent = 1.6
+drift_mm = 0.4
+drift_scale_s = 8.0
+repeat_every = 6
 [models]
 names = ["last", "linear", "ridge", "gru", "chronos"]
 quantiles = [0.025, 0.05, 0.1, 0.5, 0.9, 0.95, 0.975]
@@ -52,6 +57,8 @@ block_s = 5
 reference_s = 15
 quantile = 0.95
 min_peak_s = 1.5
+peak_prominence = 0.25
+span_quantiles = [0.05, 0.95]
 review = 50
 stress_at_s = 45
 stress_length_s = 6

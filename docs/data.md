@@ -16,3 +16,5 @@ For [RespDB 1.0.1](https://doi.org/10.25592/uhhfdm.17691), run `scripts/download
 For 66 Hz, filter in acquisition order and use the latest filtered value at or before each grid time. A gap resets the filter. The first taps without sufficient history are excluded. The impulse delay measures signal lag, not CPU time. At 25 Hz there is no low-pass filter. The current-value policy uses the last available raw measurement. The raw forecast target is linearly interpolated only between adjacent valid observations, with online feedback delayed to the right endpoint. No input is advanced by the filter delay.
 
 Diagnostics flag samples beyond the outer IQR fences per recording for inspection only. They never enter model inputs or filtering. No model selection uses test diagnostics. All diagnostic files are local.
+
+The initial diagnostics cover only train, tune, and calibration. The sealed evaluation writes records_test.csv separately. Patient linkage and aggregate enrolment counts are verified before model training. The marker test.started prevents opening a second evaluation in the same run. See [the catalogue discrepancy](respdb.md) for the current stop condition.

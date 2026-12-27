@@ -25,8 +25,8 @@ def features(y: Array, cfg: Config) -> Array:
         block = y[i : i + n]
         if not np.all(np.isfinite(y[i - ref : i + n])):
             continue
-        a, b = np.quantile(hist, [0.05, 0.95])
-        c, d = np.quantile(block, [0.05, 0.95])
+        a, b = np.quantile(hist, params["span_quantiles"])
+        c, d = np.quantile(block, params["span_quantiles"])
         span = max(b - a, cfg["models"]["scale_floor_mm"])
         output[i // n, [0, 1, 3]] = [
             abs(c - a) / span,
@@ -34,7 +34,9 @@ def features(y: Array, cfg: Config) -> Array:
             1 - (d - c) / span,
         ]
         peaks, _ = find_peaks(
-            y[i - ref : i + n], distance=hz * params["min_peak_s"], prominence=0.25 * span
+            y[i - ref : i + n],
+            distance=hz * params["min_peak_s"],
+            prominence=params["peak_prominence"] * span,
         )
         periods = np.diff(peaks)
         before = periods[peaks[1:] < ref]

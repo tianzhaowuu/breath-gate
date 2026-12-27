@@ -14,3 +14,10 @@
 ## 开发命令
 
 使用 Python 3.11+ 和 uv。工程安装后用 `uv sync --locked`、`uv run pytest -q`、`uv run ruff check .`、`uv run ruff format --check .`。各阶段结束运行可用测试，记录改动、结果和问题。命令行按 download、audit、prepare、train、calibrate、evaluate、gate、report 的职责拆分。长任务在 tmux 中运行。
+
+## 复现和发布
+
+- 小型离线验证用 `./scripts/reproduce.sh demo`。五模型合成验证用 `./scripts/reproduce.sh study`。每次独立软件验证指定新的输出目录。神经网络依赖用 `uv sync --locked --extra neural`。
+- `uv run breath-gate --help` 列出入口。`evaluate` 默认只读调参集，`gate` 后用 `evaluate --final` 执行已冻结的唯一留出评估。不要重置开始标志。重复出图仅用 `report`。
+- 真实数据的目录差异见 [核验记录](docs/respdb.md)，尚未获准继续。不得为消除报错而更改批准状态、患者划分或信号方向。
+- 只发布汇总结果。交互回放、人工复核图、缓存、逐患者清单、下载与模型文件均留在本地。合成结果必须标识来源，不能写成真实实验。

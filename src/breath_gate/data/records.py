@@ -108,7 +108,7 @@ def synthetic_records(cfg: Config) -> list[Record]:
     counts = cfg["synthetic"]["patients"]
     result = []
     for i, group in enumerate(np.repeat(SPLITS, counts)):
-        for _ in range(1 + int(i % 6 == 0)):
+        for _ in range(1 + int(i % cfg["synthetic"]["repeat_every"] == 0)):
             j = len(result)
             result.append(Record(j, i, ("4DCT", "CBCT", "LINAC")[j % 3], str(group)))
     return result
@@ -120,8 +120,10 @@ def synthetic(r: Record, cfg: Config) -> Raw:
     rate = cfg["signal"]["hz" if r.modality == "4DCT" else "high_hz"]
     t = np.arange(rate * params["seconds"]) / rate
     phi = 2 * np.pi * t / rng.uniform(*params["period_s"]) + rng.uniform(0, 2 * np.pi)
-    y = rng.uniform(*params["span_mm"]) * (0.5 + 0.5 * np.cos(phi)) ** 1.6
-    y += 0.4 * np.sin(t / 8) + rng.normal(0, params["noise_mm"], len(t))
+    y = rng.uniform(*params["span_mm"]) * (0.5 + 0.5 * np.cos(phi)) ** params["exponent"]
+    y += params["drift_mm"] * np.sin(t / params["drift_scale_s"]) + rng.normal(
+        0, params["noise_mm"], len(t)
+    )
     return Raw(r, t, y)
 
 

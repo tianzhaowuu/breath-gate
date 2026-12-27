@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>breath-gate · 呼吸门控回放</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#172e3c;--sub:#506575;--line:#dce4e4;--blue:#4167bf;--sea:#057e6e;--red:#c34330;--muted:#eaf1f1}
+body{margin:0;color:var(--ink);background:#f4f7f6;font:15px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif}
+main,header{width:min(1190px,93%);margin:auto}header,.row,.brand,.legend,.controls,footer{display:flex;align-items:center;justify-content:space-between;gap:14px}
+header{height:74px;border-bottom:1px solid #d5dfdf}.brand{font-size:21px;font-weight:720;letter-spacing:-.7px;gap:10px}.brand svg{background:#0b7269;border-radius:10px;padding:4px}
+aside{font-size:13px;font-weight:550;color:#95401e;background:#fff0dd;border-radius:6px;padding:6px 12px}
+h1{font-size:clamp(23px,3vw,34px);line-height:1.28;letter-spacing:-.85px;margin:6px 0}
+.intro{margin:26px 0 20px}.caption,.small,footer{color:var(--sub);font-size:13px}
+.eyebrow{letter-spacing:.08em;font-size:12px;color:var(--sea);font-weight:650}
+.controls,section{background:white;border:1px solid var(--line);border-radius:14px}
+.controls{padding:16px 21px;display:grid;grid-template-columns:repeat(3,minmax(110px,1fr)) minmax(190px,1.8fr);gap:20px}
+label{color:var(--sub);font-size:13px;display:block}
+select{display:block;width:100%;margin-top:5px;border:1px solid #ccdada;border-radius:7px;background:white;font:inherit;color:var(--ink);padding:10px;cursor:pointer}
+#record{width:205px;font-size:14px}
+input[type=range]{width:100%;margin:12px 0 5px;accent-color:var(--sea);cursor:pointer}
+output{color:var(--sea);font-weight:700;font-size:16px}
+section{margin-top:16px;overflow:hidden}.stats{display:grid;grid-template-columns:repeat(4,1fr);padding:20px 0;border-bottom:1px solid var(--line)}
+.metric{padding:0 24px;border-right:1px solid var(--line);font-size:13px;color:var(--sub)}.metric:last-child{border:0}
+b{font-variant-numeric:tabular-nums}strong{display:block;font:600 clamp(24px,3vw,35px)/1.2 -apple-system,sans-serif;letter-spacing:-.055em;font-variant-numeric:tabular-nums;color:var(--ink);margin:7px 0 5px}
+#eff{color:var(--sea)}#risk{color:var(--red)}
+.chart{padding:20px 22px 14px}.legend{justify-content:flex-start;flex-wrap:wrap;font-size:12px;gap:10px 19px}
+i{display:inline-block;width:14px;height:9px;border-radius:2px;vertical-align:1px;margin-right:6px}
+canvas{display:block;width:100%;height:330px;cursor:crosshair;touch-action:pan-y}
+.readout{padding:10px 14px;background:#f3f7f8;border-radius:7px;font-size:13px;font-variant-numeric:tabular-nums;display:flex;gap:7px 20px;align-items:center;flex-wrap:wrap}
+footer{padding:14px 0 26px;align-items:flex-start}footer span{flex:1}footer code{font-size:12px}
+@media(max-width:760px){header{height:64px}.brand{font-size:18px}aside{font-size:11px;padding:6px}.intro{align-items:flex-start;flex-direction:column;margin:17px 0}
+.controls{grid-template-columns:1fr 1fr;padding:12px;gap:10px}.stats{grid-template-columns:1fr 1fr;row-gap:19px}
+.metric{padding:0 14px}.metric:nth-of-type(2){border:0}.chart{padding:12px}.legend{gap:7px 10px}canvas{height:295px}
+footer{display:block}footer code{display:block;margin-top:8px}#record{width:100%}.selectRecord{width:100%}}
+</style>
+<header><div class="brand"><svg width="35" height="35" viewBox="0 0 30 30" aria-hidden="true"><path d="M1 17H6C10 17 10 5 13 5S16 24 19 24S21 15 24 15H29" fill="none" stroke="#fff" stroke-width="2.25" stroke-linecap="round"/></svg>breath-gate</div><aside>仅供科研，不能用于治疗</aside></header>
+<main>
+<div class="row intro">
+<div><div class="eyebrow" id="source"></div><h1>呼吸信号与射线门控</h1><div class="caption">拖动宽度上限，查看开束时间和照偏比例如何变化。</div></div>
+<label class="selectRecord">匿名记录<select id="record"></select></label>
+</div>
+<div class="controls">
+<label>预测提前量<select id="ahead"></select></label>
+<label>区间校准<select id="method"><option value="raw">未校准</option><option value="split">分割共形</option><option value="adaptive">在线自适应</option></select></label>
+<label>目标覆盖率<select id="level"></select></label>
+<label><span class="row">区间宽度上限 / 照射窗宽 <output id="value" for="cap"></output></span><input id="cap" aria-label="宽度上限" type="range" min="0" max="100" step="1" value="85"></label>
+</div>
+<section>
+<div class="stats" aria-live="polite">
+<div class="metric">照射效率<strong id="eff"></strong><span id="seconds"></span></div>
+<div class="metric">照偏比例<strong id="risk"></strong><span id="outside"></span></div>
+<div class="metric">实际区间覆盖率<strong id="coverage"></strong><span id="width"></span></div>
+<div class="metric"><label>初始振幅范围<select id="fraction" aria-label="照射窗宽"></select></label><div id="bounds" style="margin-top:6px"></div></div>
+</div>
+<div class="chart">
+<div class="legend"><span><i style="background:#172e3c;height:3px"></i>原始位置</span><span><i style="background:#4167bf;height:3px"></i>点预测</span><span><i style="background:#cbd9fa"></i>预测区间</span><span><i style="background:#cdece1"></i>照射窗</span><span><i style="background:#008974"></i>窗内开束</span><span><i style="background:#ce4c31"></i>窗外开束</span></div>
+<canvas id="wave" role="img" aria-label="真实位置、预测区间和射线开关的时间序列" tabindex="0"></canvas>
+<div class="readout" id="readout"></div>
+</div></section>
+<footer><span>前 30 秒确定照射窗，横轴为决策生效时刻。整个区间落窗且宽度未超过上限才开束。零开启时照偏比例无定义。体表标记块位移无法代表真实肿瘤位置或剂量。</span><code id="model"></code></footer>
+</main>
+<script>
+const data=__PAYLOAD__, $=id=>document.getElementById(id);
+function fill(el,entries){$(el).replaceChildren(...entries.map(([v,label])=>new Option(label,v)))}
+$('source').textContent=(data.synthetic?"合成数据":"RespDB 匿名数据")+"   /   调参集回放";
+$('model').textContent=data.model+" · "+data.hz+" Hz";
+fill("record",data.records.map((r,i)=>[i,"记录 "+String(i+1).padStart(2,"0")+"  ·  "+r.modality]));
+fill("level",data.levels.map(l=>[l,l+"%"]));$('level').value="90";
+fill("ahead",Object.keys(data.records[0].horizons).map(h=>[h,(h*1000/data.hz)+" ms"]));
+fill("fraction",Object.keys(data.records[0].windows).map(w=>[w,w+"% 照射窗"]));$('fraction').selectedIndex=$('fraction').length-1;
+const canvas=$('wave'), c=canvas.getContext('2d'), pct=n=>(100*n).toFixed(1)+'%';
+let current=0, frame;
+function compute(){
+ const rec=data.records[+$('record').value], d=rec.horizons[$('ahead').value], [a,b]=rec.windows[$('fraction').value], [lo,hi]=d.q[$('method').value+'-'+$('level').value], cap=+$('cap').value/100;
+ let on=0,wrong=0,cov=0,width=0;
+ const state=d.truth.map((y,i)=>{
+  width+=hi[i]-lo[i];cov+=+(lo[i]<=y&&y<=hi[i]);
+  if(lo[i]<a || hi[i]>b || hi[i]-lo[i]>cap*(b-a))return 0;
+  on++;if(y<a||y>b){wrong++;return 2}return 1
+ });
+ const n=state.length;
+ $('value').textContent=Math.round(cap*100)+'%';
+ $('eff').textContent=pct(on/n); $('seconds').textContent=(on/data.hz).toFixed(2)+' 秒开束';
+ $('risk').textContent=on?pct(wrong/on):'—';$('outside').textContent=on?(wrong/data.hz).toFixed(2)+' 秒窗外开束':'未开束';
+ $('coverage').textContent=pct(cov/n); $('width').textContent='平均宽度 '+(width/n).toFixed(2)+' mm';
+ $('bounds').textContent=a.toFixed(2)+' 至 '+b.toFixed(2)+' mm';
+ frame={...d,a,b,lo,hi,state,n};current=Math.min(current,n-1);draw();
+}
+function draw(){
+ const {time,point,truth,lo,hi,state,a,b,n}=frame;
+ const w=canvas.clientWidth,h=canvas.clientHeight,px=window.devicePixelRatio||1;
+ canvas.width=w*px; canvas.height=h*px;c.scale(px,px);
+ const x0=41,x1=w-13,y0=34,y1=h-82,t0=time[0],t1=time[n-1]+1/data.hz;
+ let low=a,high=b;
+ for(let i=0;i<n;i++){low=Math.min(low,lo[i],truth[i],point[i]);high=Math.max(high,hi[i],truth[i],point[i])}
+ const tick=Math.max(1,Math.ceil((high-low)/5)),base=Math.floor(low/tick)*tick,top=Math.ceil(high/tick)*tick;
+ const x=i=>x0+(time[i]-t0)/(t1-t0)*(x1-x0),y=v=>y1-(v-base)/(top-base)*(y1-y0);
+ c.font='12px -apple-system,sans-serif';c.fillStyle='#496371';c.textAlign='right';c.fillText('mm',x0-9,19);
+ for(let v=base;v<=top;v+=tick){c.fillText(v,x0-9,y(v)+4);c.strokeStyle='#e2e8eb';c.beginPath();c.moveTo(x0,y(v));c.lineTo(x1,y(v));c.stroke()}
+ c.fillStyle='#def4eb';c.fillRect(x0,y(b),x1-x0,y(a)-y(b));c.strokeStyle='#58ab98';c.setLineDash([4,4]);
+ for(const v of [a,b]){c.beginPath();c.moveTo(x0,y(v));c.lineTo(x1,y(v));c.stroke()}
+ c.setLineDash([]);c.fillStyle='#aac1f89c';
+ const width=(x1-x0)/(t1-t0)/data.hz;
+ for(let i=0;i<n;i++){
+   c.fillStyle=['#e1e9e9','#008974','#ce4c31'][state[i]];c.fillRect(x(i),y1+20,width+.5,16);
+   if(i===n-1||time[i+1]-time[i]>1.5/data.hz)continue;
+   c.fillStyle='#96b3f57a';c.beginPath();c.moveTo(x(i),y(lo[i]));c.lineTo(x(i),y(hi[i]));c.lineTo(x(i+1),y(hi[i+1]));c.lineTo(x(i+1),y(lo[i+1]));c.fill();
+ }
+ for(const [values,color,dash] of [[point,'#4167bf',[5,3]],[truth,'#172e3c',[]]]){
+  c.strokeStyle=color;c.lineWidth=1.8;c.setLineDash(dash);c.beginPath();
+  for(let i=0;i<n;i++){if(!i||time[i]-time[i-1]>1.5/data.hz)c.moveTo(x(i),y(values[i]));else c.lineTo(x(i),y(values[i]))}c.stroke()
+ }
+ c.lineWidth=1;c.fillStyle='#506575';c.fillText('射线',x0-8,y1+33);c.textAlign='center';
+ const step=Math.max(1,Math.ceil((t1-t0)/(w<500?5:10)));
+ for(let t=Math.ceil(t0/step)*step;t<t1;t+=step)c.fillText(t+' s',x0+(t-t0)/(t1-t0)*(x1-x0),y1+58);
+ c.strokeStyle='#5e737e';c.beginPath();c.moveTo(x(current),y0);c.lineTo(x(current),y1+37);c.stroke();
+ c.fillStyle='#172e3c';c.beginPath();c.arc(x(current),y(truth[current]),4,0,Math.PI*2);c.fill();
+ $('readout').replaceChildren(...[time[current].toFixed(2)+' s','位置 '+truth[current].toFixed(2)+' mm','预测 '+point[current].toFixed(2)+' mm','区间 ['+lo[current].toFixed(2)+', '+hi[current].toFixed(2)+'] mm',['关束','窗内开束','窗外开束'][state[current]]].map(s=>{let el=document.createElement('span');el.textContent=s;return el}));
+}
+for(const el of document.querySelectorAll('input,select'))el.addEventListener('input',compute);
+canvas.addEventListener('pointermove',ev=>{
+ const b=canvas.getBoundingClientRect(),t=frame.time[0]+(ev.clientX-b.left-41)/(b.width-54)*(frame.time.at(-1)-frame.time[0]);
+ current=frame.time.reduce((k,v,i)=>Math.abs(v-t)<Math.abs(frame.time[k]-t)?i:k,0);draw();
+});
+canvas.addEventListener('keydown',ev=>{if(['ArrowLeft','ArrowRight'].includes(ev.key)){ev.preventDefault();current=Math.max(0,Math.min(frame.n-1,current+(ev.key==='ArrowRight'?1:-1)));draw()}});
+window.addEventListener('resize',draw);compute();
+</script>
+</html>
